@@ -6,6 +6,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urljoin, urlsplit
 import json
+import re
 import sys
 import xml.etree.ElementTree as ET
 
@@ -75,6 +76,14 @@ def main():
             return None
         relative = unquote(parts.path[len(base_path):])
         return ROOT / (relative + 'index.html' if parts.path.endswith('/') else relative)
+
+    # English pages must not leak Chinese copy; the language switch label is the only exception.
+    for path in sorted(ROOT.rglob('*.html')):
+        relative = path.relative_to(ROOT).as_posix()
+        if path.name == '404.html' or not relative.startswith('en/'):
+            continue
+        raw = path.read_text().replace('>中文<', '><')
+        check(not re.search(r'[\u4e00-\u9fff]', raw), f'{relative}: Chinese text on an English page')
 
     for url, page in pages.items():
         label = url.removeprefix(BASE) or '/'
